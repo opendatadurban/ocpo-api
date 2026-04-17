@@ -1,19 +1,23 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import bcrypt
 import jwt
-import logging
-from passlib.context import CryptContext
 from app.core.config import settings
-import smtplib
-from email.message import EmailMessage
+
+# bcrypt only uses the first 72 bytes of the UTF-8 password.
+_BCRYPT_MAX_BYTES = 72
 
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+def _password_bytes_for_bcrypt(password: str) -> bytes:
+    data = password.encode("utf-8")
+    if len(data) > _BCRYPT_MAX_BYTES:
+        return data[:_BCRYPT_MAX_BYTES]
+    return data
 
 
 ALGORITHM = "HS256"
-logger = logging.getLogger(__name__)
+
 
 def create_access_token(subject: str | Any, expires_delta: timedelta) -> str:
     expire = datetime.now(timezone.utc) + expires_delta
@@ -24,32 +28,16 @@ def create_access_token(subject: str | Any, expires_delta: timedelta) -> str:
     return encoded_jwt
 
 
-# This is quite slow +- 200ms
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+    pw = _password_bytes_for_bcrypt(plain_password)
+    digest = (
+        hashed_password.encode("utf-8")
+        if isinstance(hashed_password, str)
+        else hashed_password
+    )
+    return bcrypt.checkpw(pw, digest)
 
 
 def get_password_hash(password: str) -> str:
-    return pwd_context.hash(password)
-
-
-def send_email(
-    to_email: str,
-    subject: str,
-    body: str,
-) -> None:
-    # Placeholder for sending email logic
-    print(f"Sending email to {to_email} with subject '{subject}'")
-    try:
-        msg = EmailMessage()
-        msg["From"] = settings.SMTP_DEFAULT_SENDER
-        msg["To"] = to_email
-        msg["Subject"] = subject
-        msg.set_content(body)
-
-        with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT) as server:
-            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-            logger.info(f"Sending email to {to_email} with subject '{subject}'")
-            server.send_message(msg=msg)
-    except Exception as e:
-        print(f"Failed to send email: {e}")
+    pw = _password_bytes_for_bcrypt(password)
+    return bcrypt.hashpw(pw, bcrypt.gensalt()).decode("utf-8")

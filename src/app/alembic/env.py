@@ -14,7 +14,7 @@ from app.models.db.base import SQLBase
 # access to the values within the .ini file in use.
 config = context.config
 config.set_main_option(
-    "sqlalchemy.url", settings.SQLALCHEMY_DATABASE_URI.unicode_string()
+    "sqlalchemy.url", settings.SQLALCHEMY_DATABASE_URI
 )
 
 # Interpret the config file for Python logging.

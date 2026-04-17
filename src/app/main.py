@@ -9,6 +9,7 @@ from starlette.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 
 from app.core.db import sessionmanager, add_first_superuser
+from app.core.run_migrations import upgrade_head
 from app.api.main import api_router
 from app.core.config import settings
 
@@ -84,8 +85,11 @@ def init_app() -> FastAPI:
         Yields:
             None: Control returns to FastAPI during application runtime.
         """
+        print("Applying database migrations…")
+        upgrade_head()
+
         # Initialize database connection
-        url = settings.SQLALCHEMY_DATABASE_URI.unicode_string()
+        url = settings.SQLALCHEMY_DATABASE_URI
         print(f"Initializing database connection to {url}")
         sessionmanager.init(url)
 

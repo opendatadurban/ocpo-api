@@ -62,7 +62,8 @@ class DatabaseSessionManager:
             enable_commenter=True,
             commenter_options={},
         )
-        AsyncPGInstrumentor().instrument()
+        if settings.DATABASE_BACKEND == "postgresql":
+            AsyncPGInstrumentor().instrument()
 
     async def close(self):
         """

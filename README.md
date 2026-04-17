@@ -7,7 +7,7 @@
     - 🔍 [Pydantic](https://docs.pydantic.dev), used by FastAPI, for the data validation and settings management.
     - 💾 [PostgreSQL](https://www.postgresql.org) as the SQL database.
     - 🔐 JWT Authentication - JSON Web Token based authentication
-- 🐋 [Docker Compose](https://www.docker.com) for development and container builds
+- 🐋 [Docker Compose](https://www.docker.com) for optional containerized development and builds (the app can also be run directly on the host; see below)
 - ✅ Tests with [Pytest](https://pytest.org).
 - 🏭 CI (continuous integration) and CD (continuous deployment) based on GitHub Actions.
 
@@ -34,6 +34,85 @@ Before deploying it, make sure you change at least the values for:
 
 You can (and should) pass these as environment variables from secrets
 
+## Running without Docker
+
+You can run the API and Alembic on your machine with a PostgreSQL instance you provide (local install, managed service, or Postgres only in Docker).
+
+### Prerequisites
+
+- Python 3.12
+- PostgreSQL (16 or newer is a good match for the Docker image in `compose.yaml`)
+
+### Python environment
+
+From the repository root:
+
+```shell
+python -m venv .venv
+```
+
+Activate the virtual environment:
+
+- Linux or macOS: `source .venv/bin/activate`
+- Windows (PowerShell): `.venv\Scripts\Activate.ps1`
+
+Install dependencies:
+
+```shell
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
+```
+
+The second requirements file is optional for running the API alone; include it for tests, linting, and other dev tooling.
+
+### Database and `.env`
+
+Create an empty database (and role, if needed) that matches the values you will put in `.env`. Copy `.env.example` to `.env` at the **repository root** and set at least `POSTGRES_*`, `SECRET_KEY`, `FIRST_SUPERUSER`, and `FIRST_SUPERUSER_PASSWORD` as described in [Configure](#configure).
+
+For PostgreSQL on the same machine using the default port, use `POSTGRES_SERVER=localhost` and `POSTGRES_PORT=5432`.
+
+Settings load the root `.env` when commands are run with a working directory of `src` (see `app/core/config.py`).
+
+### Migrations and API server
+
+Alembic and Uvicorn expect the working directory to be `src` so the `app` package and `alembic.ini` resolve correctly (this mirrors the layout under `/usr/src` in the container).
+
+```shell
+cd src
+alembic upgrade head
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+Then open the interactive docs at `http://localhost:8000/docs` (ReDoc: `http://localhost:8000/redoc`).
+
+To install and configure **ocpo-api** as a Windows service using NSSM, see [docs/nssm-windows-service.md](docs/nssm-windows-service.md).
+
+### Hybrid: Postgres in Docker, API on the host
+
+If you want Docker only for the database, start the dev database service and leave the API on the host:
+
+```shell
+docker compose --profile dev up db-dev -d
+```
+
+With the default port mapping in `compose.yaml`, Postgres is available on the host at `localhost:8081`. Point `.env` at it with `POSTGRES_SERVER=localhost`, `POSTGRES_PORT=8081`, and the same `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` values your Compose stack uses. Then run the Python steps above from `src`.
+
+### Tests without Docker
+
+With `requirements-dev.txt` installed and PostgreSQL reachable using the connection details in `.env`, from `src` run:
+
+```shell
+cd src
+python -m pytest
+```
+
+The test suite configures the engine from the same `settings` as the app and, for the session-scoped engine fixture, drops and recreates tables in that database. Use a **dedicated** database (for example a separate `POSTGRES_DB` value in `.env` while testing) or keep using `./scripts/test-local.sh`, which runs tests against an isolated Compose profile.
+
+### Windows service (NSSM)
+
+To run the API as a Windows service with [NSSM](https://nssm.cc/) (including use of the repository `run_api.bat` wrapper for `PYTHONPATH` and the virtualenv), see [docs/nssm-windows-service.md](docs/nssm-windows-service.md).
+
 ## 🐋 Running with Docker
 If requirements change build a new base image
 
@@ -55,11 +134,11 @@ docker exec -it ocl-api-oag-api-dev-1 python -m app.seed_incident_db --file "/us
 
 Alternatively (recommended for non-technical users), upload the monthly XLSX and seed via the API:
 
-- Swagger: `http://localhost:8080/docs` → `POST /api/v1/incidents/seed`
-- curl:
+- Swagger: open `/docs` on the same base URL you use for the API (for example `http://localhost:8000/docs` without Docker, or the host port from `compose.yaml` with Docker) → `POST /api/v1/incidents/seed`
+- curl (replace the base URL and port to match your setup):
 
 ```
-curl -X POST "http://localhost:8080/api/v1/incidents/seed" \
+curl -X POST "http://localhost:8000/api/v1/incidents/seed" \
   -H "Authorization: Bearer <access_token>" \
   -F "file=@Incident_DATA.xlsx"
 ```
@@ -95,8 +174,9 @@ The project includes:
 ## 📚 API Documentation
 
 Once running, access the interactive API documentation at:
-- Swagger UI: `http://localhost:8080/docs`
-- ReDoc: `http://localhost:8080/redoc`
+
+- Without Docker (Uvicorn on port 8000 as above): Swagger UI at `http://localhost:8000/docs`, ReDoc at `http://localhost:8000/redoc`
+- With Docker Compose: use the host port mapped to the API container in `compose.yaml` (for example `8085` → `http://localhost:8085/docs`)
 
 
 ## 📁 Project Structure

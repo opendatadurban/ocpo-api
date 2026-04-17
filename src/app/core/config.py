@@ -1,5 +1,6 @@
 import secrets
 import warnings
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from pydantic import (
@@ -13,6 +14,10 @@ from pydantic import (
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing_extensions import Self
 
+# config.py -> app/core -> app -> src -> repository root (contains .env)
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
+_ENV_FILE = REPO_ROOT / ".env"
+
 
 def parse_cors(v: Any) -> list[str] | str:
     if isinstance(v, str) and not v.startswith("["):
@@ -24,8 +29,8 @@ def parse_cors(v: Any) -> list[str] | str:
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        # Use top level .env file (one level above ./backend/)
-        env_file="../.env",
+        # Resolve from this file so loading works regardless of cwd (e.g. uvicorn from repo root).
+        env_file=str(_ENV_FILE),
         env_ignore_empty=True,
         extra="ignore",
     )
@@ -47,49 +52,37 @@ class Settings(BaseSettings):
             self.FRONTEND_HOST
         ]
 
-    PROJECT_NAME: str
+    PROJECT_NAME: str = "OCL API"
     SENTRY_DSN: HttpUrl | None = None
-    POSTGRES_SERVER: str
+
+    DATABASE_BACKEND: Literal["postgresql", "sqlite"] = "postgresql"
+    SQLITE_DATABASE_PATH: str = "./sqlite_app.db"
+
+    POSTGRES_SERVER: str = ""
     POSTGRES_PORT: int = 5432
-    POSTGRES_USER: str
+    POSTGRES_USER: str = ""
     POSTGRES_PASSWORD: str = ""
     POSTGRES_DB: str = ""
 
     @computed_field  # type: ignore[prop-decorator]
     @property
-    def SQLALCHEMY_DATABASE_URI(self) -> PostgresDsn:
-        return PostgresDsn.build(
-            scheme="postgresql+asyncpg",
-            username=self.POSTGRES_USER,
-            password=self.POSTGRES_PASSWORD,
-            host=self.POSTGRES_SERVER,
-            port=self.POSTGRES_PORT,
-            path=self.POSTGRES_DB,
+    def SQLALCHEMY_DATABASE_URI(self) -> str:
+        if self.DATABASE_BACKEND == "sqlite":
+            raw = Path(self.SQLITE_DATABASE_PATH).expanduser()
+            if not raw.is_absolute():
+                raw = REPO_ROOT / raw
+            path = raw.resolve()
+            return f"sqlite+aiosqlite:///{path.as_posix()}"
+        return str(
+            PostgresDsn.build(
+                scheme="postgresql+asyncpg",
+                username=self.POSTGRES_USER,
+                password=self.POSTGRES_PASSWORD,
+                host=self.POSTGRES_SERVER,
+                port=self.POSTGRES_PORT,
+                path=self.POSTGRES_DB,
+            )
         )
-
-    SMTP_TLS: bool = True
-    SMTP_SSL: bool = False
-    SMTP_PORT: int = 587
-    SMTP_HOST: str | None = None
-    SMTP_USER: str | None = None
-    SMTP_PASSWORD: str | None = None
-    # TODO: update type to EmailStr when sqlmodel supports it
-    EMAILS_FROM_EMAIL: str | None = None
-    EMAILS_FROM_NAME: str | None = None
-    DOMAIN_URL: str | None = None
-
-    @model_validator(mode="after")
-    def _set_default_emails_from(self) -> Self:
-        if not self.EMAILS_FROM_NAME:
-            self.EMAILS_FROM_NAME = self.PROJECT_NAME
-        return self
-
-    EMAIL_RESET_TOKEN_EXPIRE_HOURS: int = 48
-
-    @computed_field  # type: ignore[prop-decorator]
-    @property
-    def emails_enabled(self) -> bool:
-        return bool(self.SMTP_HOST and self.EMAILS_FROM_EMAIL)
 
     # TODO: update type to EmailStr when sqlmodel supports it
     EMAIL_TEST_USER: str = "test@example.com"
@@ -109,9 +102,30 @@ class Settings(BaseSettings):
                 raise ValueError(message)
 
     @model_validator(mode="after")
+    def _validate_postgres_when_selected(self) -> Self:
+        if self.DATABASE_BACKEND != "postgresql":
+            return self
+        missing = [
+            name
+            for name, value in (
+                ("POSTGRES_SERVER", self.POSTGRES_SERVER),
+                ("POSTGRES_USER", self.POSTGRES_USER),
+                ("POSTGRES_DB", self.POSTGRES_DB),
+            )
+            if not value
+        ]
+        if missing:
+            raise ValueError(
+                "PostgreSQL is selected (DATABASE_BACKEND=postgresql) but required "
+                f"settings are empty: {', '.join(missing)}"
+            )
+        return self
+
+    @model_validator(mode="after")
     def _enforce_non_default_secrets(self) -> Self:
         self._check_default_secret("SECRET_KEY", self.SECRET_KEY)
-        self._check_default_secret("POSTGRES_PASSWORD", self.POSTGRES_PASSWORD)
+        if self.DATABASE_BACKEND == "postgresql":
+            self._check_default_secret("POSTGRES_PASSWORD", self.POSTGRES_PASSWORD)
         self._check_default_secret(
             "FIRST_SUPERUSER_PASSWORD", self.FIRST_SUPERUSER_PASSWORD
         )

@@ -43,10 +43,6 @@ class UserPatchPasswordRequest(PydanticBaseModel):
     current_password: str
     new_password: str
 
-class UserPatchResetPasswordRequest(PydanticBaseModel):
-    token: str
-    new_password: str
-    re_new_password: str
 
 class UserPatchResponse(UserResponseBase):
     pass

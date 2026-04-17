@@ -7,7 +7,7 @@ from app.services.seed_incident_service import seed_incident_from_xlsx
 
 
 async def _run(xlsx_path: str) -> None:
-    url = settings.SQLALCHEMY_DATABASE_URI.unicode_string()
+    url = settings.SQLALCHEMY_DATABASE_URI
     sessionmanager.init(url)
     try:
         async with sessionmanager.session() as session:

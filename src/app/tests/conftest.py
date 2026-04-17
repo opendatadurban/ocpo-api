@@ -42,7 +42,7 @@ async def engine() -> AsyncGenerator[AsyncEngine, None]:
     Yields:
         AsyncEngine: SQLAlchemy async engine instance for test database
     """
-    url = settings.SQLALCHEMY_DATABASE_URI.unicode_string()
+    url = settings.SQLALCHEMY_DATABASE_URI
     engine = create_async_engine(
         url,
         echo=False,  # Disable SQL logging for cleaner test output
