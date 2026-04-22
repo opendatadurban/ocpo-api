@@ -125,29 +125,7 @@ Start the stack with Docker Compose:
 ./scripts/dev-local.sh
 ```
 
-To seed data into the db. (Make sure to change the `SEED_FILE` variable in your .env)
-```
-# Option 1 (CLI): copy the XLSX into the running container, then run the seeder
-docker cp "Incident_DATA.xlsx" ocl-api-oag-api-dev-1:/usr/src/Incident_DATA.xlsx
-docker exec -it ocl-api-oag-api-dev-1 python -m app.seed_incident_db --file "/usr/src/Incident_DATA.xlsx"
-```
-
-Alternatively (recommended for non-technical users), upload the monthly XLSX and seed via the API:
-
-- Swagger: open `/docs` on the same base URL you use for the API (for example `http://localhost:8000/docs` without Docker, or the host port from `compose.yaml` with Docker) → `POST /api/v1/incidents/seed`
-- curl (replace the base URL and port to match your setup):
-
-```
-curl -X POST "http://localhost:8000/api/v1/incidents/seed" \
-  -H "Authorization: Bearer <access_token>" \
-  -F "file=@Incident_DATA.xlsx"
-```
-
-This will:
-- Build the API container
-- Start PostgreSQL
-- Set up the database
-- Start the FastAPI server
+That script builds images, starts PostgreSQL, applies migrations, and runs the API (see `scripts/dev-local.sh` for details).
 
 ## 🧪 Testing
 

@@ -20,4 +20,3 @@ opentelemetry-sdk-extension-aws
 opentelemetry-propagator-aws-xray
 python-dotenv==1.0.1
 psycopg2-binary
-openpyxl==3.1.5
