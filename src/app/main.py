@@ -88,10 +88,12 @@ def init_app() -> FastAPI:
         print("Applying database migrations…")
         upgrade_head()
 
-        # Initialize database connection
-        url = settings.SQLALCHEMY_DATABASE_URI
-        print(f"Initializing database connection to {url}")
-        sessionmanager.init(url)
+        # Initialize database connection (do not log DSN — it may contain secrets)
+        print(
+            f"Initializing database connection "
+            f"(DATABASE_BACKEND={settings.DATABASE_BACKEND})"
+        )
+        sessionmanager.init(settings.SQLALCHEMY_DATABASE_URI)
 
         async with sessionmanager.session() as session:
             await add_first_superuser(session)

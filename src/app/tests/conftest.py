@@ -167,29 +167,6 @@ async def client(session) -> AsyncGenerator[AsyncClient, None]:
 
 
 @pytest_asyncio.fixture(scope="function")
-async def get_item_owner(session: AsyncSession) -> UserInDb:
-    """
-    Create a user in the database for testing item ownership.
-
-    Args:
-        session: The database session fixture
-
-    Returns:
-        UserInDb: The user created for item ownership testing
-    """
-    user_in = UserInDb(
-        email=settings.EMAIL_TEST_USER,
-        hashed_password=get_password_hash("SFGASFGASFGH"),
-        is_active=True,
-        is_superuser=False,
-        full_name="Test User",
-    )
-    session.add(user_in)
-    await session.commit()
-    await session.refresh(user_in)
-    return user_in
-
-@pytest_asyncio.fixture(scope="function")
 async def superuser_token_headers(client: AsyncClient) -> dict[str, str]:
     return await get_superuser_token_headers(client)
 

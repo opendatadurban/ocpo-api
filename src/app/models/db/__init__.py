@@ -6,6 +6,3 @@ from .suppliers_csd import (  # noqa: F401
     DirectorInDb,
     SupplierBankAccountInDb,
 )
-
-from .census2022 import *
-

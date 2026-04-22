@@ -8,11 +8,11 @@ This guide documents how to install and configure **ocpo-api** as a Windows serv
 - Python **3.12** and a **virtual environment** at `<repo>\venv` (or adjust paths below)
 - Repository cloned to a fixed path, e.g. `C:\path\to\ocpo-api`
 - **`.env`** at the **repository root** (same folder as `src\`), with at least `PROJECT_NAME`, `SECRET_KEY`, database settings, and `FIRST_SUPERUSER` / `FIRST_SUPERUSER_PASSWORD` as described in the main README and `.env.example`
-- Database reachable from the host (PostgreSQL), or SQLite with `DATABASE_BACKEND=sqlite` and `SQLITE_DATABASE_PATH` set as needed
+- Database reachable from the host (**Microsoft SQL Server** with the ODBC driver and credentials in `.env`, or **PostgreSQL** if `DATABASE_BACKEND=postgresql`)
 
-The application resolves `.env` and (for relative SQLite paths) the database file relative to the **repository root**, not the service’s current directory, so the API behaves correctly even when the Windows service runs with an unexpected working directory (e.g. `System32`).
+The application resolves `.env` from the **repository root**, not the service’s current working directory, so the API loads configuration correctly even when the Windows service runs with an unexpected working directory (e.g. `System32`).
 
-On startup, the app runs **Alembic migrations** (`alembic upgrade head`) before accepting traffic, so you do not need a separate scheduled migration job for normal upgrades—only ensure the service account can read the repo and write the SQLite file if you use SQLite.
+On startup, the app runs **Alembic migrations** (`alembic upgrade head`) before accepting traffic, so you do not need a separate scheduled migration job for normal upgrades. Ensure the service account can read the repo, read `.env`, and connect to the database.
 
 ## Why use a batch file (`run_api.bat`)
 
@@ -42,9 +42,7 @@ set PYTHONPATH=%~dp0src
 "%~dp0venv\Scripts\python.exe" -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
 ```
 
-**SQLite note:** use **one** worker (`--workers 1`) if `DATABASE_BACKEND=sqlite`, because SQLite has limited concurrent write access across multiple processes.
-
-**PostgreSQL:** multiple workers are fine if your workload needs them; tune `--workers` to CPU and load.
+**SQL Server / PostgreSQL:** multiple workers are fine if your workload needs them; tune `--workers` to CPU, load, and connection-pool limits.
 
 The repository may include an example `run_api.bat` at the root; replace placeholder paths with your deployment paths before use in production.
 
@@ -64,7 +62,7 @@ The repository may include an example `run_api.bat` at the root; replace placeho
    - **Startup directory:** `C:\path\to\ocpo-api` (repository root; optional if `run_api.bat` already `cd`s there)
    - **Arguments:** `/c C:\path\to\ocpo-api\run_api.bat`
 3. **Details** tab: set **Display name** and **Description** as appropriate for operators.
-4. **Log on** tab: choose a service account that can read the repo, read `.env`, and access the database (and write the SQLite file if used).
+4. **Log on** tab: choose a service account that can read the repo, read `.env`, and access the database (e.g. SQL auth user allowed to connect to your SQL Server instance).
 5. **I/O** tab (recommended): redirect **stdout** and **stderr** to log files under e.g. `C:\path\to\ocpo-api\logs\` so failures are visible when the console is not attached.
 6. **Exit actions** tab: configure restart on failure if desired.
 7. Click **Install service**, then start the service from `services.msc` or `nssm start ocpo-api`.
@@ -103,9 +101,9 @@ Change the port in `run_api.bat` and in any reverse proxy configuration if you s
 |--------|------------------|
 | Import error for `app` | `PYTHONPATH` must include `...\ocpo-api\src`; confirm `run_api.bat` sets it. |
 | Wrong or empty config | `.env` must exist at **repository root**; see `config.py` (`REPO_ROOT` / `.env` resolution). |
-| `no such table` / SQLite in wrong place | Relative `SQLITE_DATABASE_PATH` is under repo root; use an absolute path if the DB must live elsewhere. Migrations run at startup; check logs for Alembic errors. |
+| `no such table` / cannot connect to SQL | Check `MSSQL_*` in `.env`, ODBC driver installed, and that the database named in `MSSQL_DB` exists. Migrations run at startup; check logs for Alembic errors. |
 | Service stops immediately | Check NSSM **I/O** logs or Windows Event Viewer; run `run_api.bat` manually in `cmd` to see stderr. |
-| Permission errors | Grant the service account read/write to the repo, `.env`, and SQLite path (if applicable). |
+| Permission errors | Grant the service account read access to the repo and `.env`, and database permissions as required. |
 
 ## Handover checklist
 
@@ -114,7 +112,7 @@ Change the port in `run_api.bat` and in any reverse proxy configuration if you s
 - [ ] `.env` present at repo root; secrets not committed to git.
 - [ ] NSSM service name, log paths, and restart policy documented for the operations team.
 - [ ] Firewall and (if any) reverse proxy / TLS termination documented separately.
-- [ ] Backup strategy for PostgreSQL or the SQLite file, and restore drill if required.
+- [ ] Backup strategy for SQL Server (or PostgreSQL, if used), and restore drill if required.
 
 ## References
 

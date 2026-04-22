@@ -13,9 +13,10 @@ from app.models.db.base import SQLBase
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
-config.set_main_option(
-    "sqlalchemy.url", settings.SQLALCHEMY_DATABASE_URI
-)
+# ConfigParser treats "%" as interpolation. URL-encoded passwords contain "%2A", etc., so
+# escape as "%%"; reads (e.g. async_engine_from_config) still resolve to a single "%".
+_alchemy_url = settings.SQLALCHEMY_DATABASE_URI.replace("%", "%%")
+config.set_main_option("sqlalchemy.url", _alchemy_url)
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.

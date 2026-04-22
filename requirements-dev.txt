@@ -5,3 +5,5 @@ pytest-asyncio
 locust
 asgi-lifespan
 httpx
+# Optional: only for legacy `app/seed_db.py` when using PostgreSQL (COPY)
+psycopg2-binary

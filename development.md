@@ -58,7 +58,7 @@ docker compose --profile dev up -d --build
 $ docker compose exec api-dev alembic revision --autogenerate -m "Added user and item tables"
 
 # Example output
-INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Context impl MSSQLImpl.
 INFO  [alembic.runtime.migration] Will assume transactional DDL.
 INFO  [alembic.autogenerate.compare] Detected added table 'users'
 INFO  [alembic.autogenerate.compare] Detected added index ''ix_users_email'' on '('email',)'

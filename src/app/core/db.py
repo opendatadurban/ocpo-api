@@ -55,7 +55,10 @@ class DatabaseSessionManager:
             This method must be called before any database operations can be performed.
             It sets up both the engine and the session maker with default configurations.
         """
-        self._engine = create_async_engine(host)
+        engine_kwargs: dict = {}
+        if settings.DATABASE_BACKEND == "mssql":
+            engine_kwargs["pool_pre_ping"] = True
+        self._engine = create_async_engine(host, **engine_kwargs)
         self._sessionmaker = async_sessionmaker(autocommit=False, bind=self._engine)
         SQLAlchemyInstrumentor().instrument(
             engine=self._engine.sync_engine,

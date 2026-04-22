@@ -32,8 +32,8 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         AsyncSession: An async SQLAlchemy session for database operations.
 
     Example:
-        @app.get("/items")
-        async def get_items(db: Annotated[AsyncSession, Depends(get_db)]):
+        @app.get("/users/me")
+        async def get_me(db: Annotated[AsyncSession, Depends(get_db)]):
             # Use db session here
             pass
     """

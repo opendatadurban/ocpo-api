@@ -7,8 +7,11 @@ pyjwt==2.9.0
 python-multipart
 uvicorn==0.32.0
 bcrypt>=4.0.1,<5
+# SQL Server (async)
+aioodbc
+pyodbc
+# Optional backend: PostgreSQL — only if DATABASE_BACKEND=postgresql
 asyncpg==0.30.0
-aiosqlite==0.20.0
 opentelemetry-distro
 opentelemetry-exporter-otlp
 opentelemetry-api
@@ -19,4 +22,3 @@ opentelemetry-instrumentation-logging
 opentelemetry-sdk-extension-aws
 opentelemetry-propagator-aws-xray
 python-dotenv==1.0.1
-psycopg2-binary

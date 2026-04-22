@@ -1,7 +1,18 @@
-import psycopg2
+"""
+Legacy bulk seed using PostgreSQL-specific features (`COPY`, savepoints).
+
+This project defaults to **Microsoft SQL Server**. For SQL Server, load reference data with
+SSMS, `bcp`, or an ETL tool instead of this script.
+
+To use this script you need `DATABASE_BACKEND=postgresql` and `pip install psycopg2-binary`
+(see `requirements-dev.txt`).
+"""
+
 import os
-from dotenv import load_dotenv
 from io import StringIO
+
+import psycopg2
+from dotenv import load_dotenv
 
 load_dotenv()
 
@@ -19,7 +30,7 @@ def seed_database():
         user=DB_USER,
         password=DB_PASSWORD,
         host=DB_HOST,
-        port=DB_PORT
+        port=DB_PORT,
     )
     cursor = conn.cursor()
     with open(f"./app/data/{SEED_FILE}", "r") as sql_file:

@@ -11,7 +11,6 @@ class UserBehavior(HttpUser):
     wait_time = between(1, 3)  # Wait between 1-3 seconds between tasks
     token: Optional[str] = None
     user_id: Optional[str] = None
-    item_ids: list[str] = []
 
     def on_start(self):
         """Create test user and login on start."""
@@ -44,12 +43,11 @@ class UserBehavior(HttpUser):
                 self.client.headers = {"Authorization": f"Bearer {self.token}"}
 
     def on_stop(self):
-        """Cleanup: Delete test user and items."""
+        """Cleanup: delete test user / session."""
         if self.token:
             self.client.delete(f"{API_V1_STR}/users/me")
             self.token = None
             self.user_id = None
-            self.item_ids = []
 
     # Authentication Tasks
     @task(1)
