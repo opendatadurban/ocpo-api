@@ -1,4 +1,5 @@
-# OCL FastAPI Template
+# OCPO FastAPI Template
+This is as a realtime quey API for any entity that want's to get CSD data. Built on FASTAPI, a lightweight Python API framework.
 
 ## Technology Stack
 
